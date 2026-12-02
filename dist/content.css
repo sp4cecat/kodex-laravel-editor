@@ -1,0 +1,300 @@
+/*
+ * Kodex content styles.
+ * The small set of rules saved content relies on, wherever it is shown: in the
+ * editor, in the preview and on the public page (wrap output in .kodex-content).
+ * Everything else — fonts, colours, heading sizes — comes from the site's own CSS.
+ */
+
+.kodex-content {
+  /* Contain floated images so they cannot hang out of the content box. */
+  display: flow-root;
+  overflow-wrap: break-word;
+}
+
+/* ---- images ---- */
+
+.kodex-content figure[data-kodex='figure'] {
+  display: block;
+  margin: 1em 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.kodex-content figure[data-kodex='figure'][data-align='center'] {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.kodex-content figure[data-kodex='figure'][data-align='right'] {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.kodex-content figure[data-kodex='figure'][data-wrap='left'] {
+  float: left;
+  margin: 0.25em 1.25em 0.75em 0;
+}
+
+.kodex-content figure[data-kodex='figure'][data-wrap='right'] {
+  float: right;
+  margin: 0.25em 0 0.75em 1.25em;
+}
+
+.kodex-content figure[data-kodex='figure'] img,
+.kodex-content img[data-kodex='image'] {
+  max-width: 100%;
+  height: auto;
+}
+
+.kodex-content figure[data-kodex='figure'] > img,
+.kodex-content figure[data-kodex='figure'] > a > img {
+  display: block;
+  width: 100%;
+}
+
+.kodex-content .kodex-crop {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.kodex-content span.kodex-crop {
+  display: inline-block;
+  vertical-align: bottom;
+}
+
+.kodex-content figure[data-kodex='figure'] > .kodex-crop,
+.kodex-content figure[data-kodex='figure'] > a > .kodex-crop {
+  display: block;
+  width: 100%;
+}
+
+/* The cropped picture is wider than its frame by design; this must out-rank the max-width rule above. */
+.kodex-content .kodex-crop > img,
+.kodex-content figure[data-kodex='figure'] .kodex-crop > img {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+
+.kodex-content figure[data-kodex='figure'] figcaption {
+  margin-top: 0.5em;
+  font-size: 0.875em;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0.8;
+}
+
+/* ---- tables ---- */
+
+.kodex-content table[data-kodex='table'] {
+  border-collapse: collapse;
+  table-layout: fixed;
+  max-width: 100%;
+  margin: 1em 0;
+}
+
+.kodex-content table[data-kodex='table'] td,
+.kodex-content table[data-kodex='table'] th {
+  padding: 0.4em 0.6em;
+  vertical-align: top;
+  text-align: start;
+  min-width: 1em;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.kodex-content table[data-kodex='table'] td > :first-child,
+.kodex-content table[data-kodex='table'] th > :first-child {
+  margin-top: 0;
+}
+
+.kodex-content table[data-kodex='table'] td > :last-child,
+.kodex-content table[data-kodex='table'] th > :last-child {
+  margin-bottom: 0;
+}
+
+.kodex-content table[data-kodex='table'] caption {
+  caption-side: bottom;
+  padding-top: 0.5em;
+  font-size: 0.875em;
+  opacity: 0.8;
+}
+
+/* Preset table designs. Explicit cell borders and shading (inline styles) always win. */
+.kodex-content table[data-table-style='grid'] td,
+.kodex-content table[data-table-style='grid'] th {
+  border: 1px solid #b8bec9;
+}
+
+.kodex-content table[data-table-style='lines'] td,
+.kodex-content table[data-table-style='lines'] th {
+  border-bottom: 1px solid #c9ced8;
+}
+
+.kodex-content table[data-table-style='lines'] tr:first-child > * {
+  border-top: 2px solid #4b5565;
+}
+
+.kodex-content table[data-table-style='lines'] tr:last-child > * {
+  border-bottom: 2px solid #4b5565;
+}
+
+.kodex-content table[data-table-style='minimal'] td,
+.kodex-content table[data-table-style='minimal'] th {
+  border-bottom: 1px solid #dfe3ea;
+}
+
+.kodex-content table[data-header-row] tr:first-child > * {
+  font-weight: 700;
+}
+
+.kodex-content table[data-table-style='grid'][data-header-row] tr:first-child > *,
+.kodex-content table[data-table-style='minimal'][data-header-row] tr:first-child > * {
+  background-color: #eef1f5;
+}
+
+.kodex-content table[data-table-style='lines'][data-header-row] tr:first-child > * {
+  border-bottom: 1.5px solid #4b5565;
+}
+
+.kodex-content table[data-table-style='accent'] td,
+.kodex-content table[data-table-style='accent'] th {
+  border: 1px solid #c3d0e6;
+}
+
+.kodex-content table[data-table-style='accent'][data-header-row] tr:first-child > * {
+  background-color: #1f4e8c;
+  color: #ffffff;
+}
+
+.kodex-content table[data-banded-rows] tr:nth-child(even) > * {
+  background-color: #f4f6f9;
+}
+
+.kodex-content table[data-table-style='accent'][data-banded-rows] tr:nth-child(even) > * {
+  background-color: #e9eff8;
+}
+
+.kodex-content table[data-header-row][data-banded-rows] tr:nth-child(even) > * {
+  background-color: transparent;
+}
+
+.kodex-content table[data-header-row][data-banded-rows] tr:nth-child(odd):not(:first-child) > * {
+  background-color: #f4f6f9;
+}
+
+.kodex-content table[data-table-style='accent'][data-header-row][data-banded-rows] tr:nth-child(odd):not(:first-child) > * {
+  background-color: #e9eff8;
+}
+
+.kodex-content table[data-first-column] tr > :first-child {
+  font-weight: 700;
+}
+
+.kodex-content table[data-total-row] tr:last-child > * {
+  font-weight: 700;
+  border-top: 2px solid #4b5565;
+}
+
+/* ---- check lists ---- */
+
+.kodex-content ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0;
+  margin-left: 0;
+}
+
+.kodex-content li[data-type='taskItem'] {
+  position: relative;
+  padding-left: 1.7em;
+  list-style: none;
+}
+
+.kodex-content li[data-type='taskItem']::before,
+.kodex-content li[data-type='taskItem'] > .kodex-task-box {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.28em;
+  width: 1em;
+  height: 1em;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.65;
+  box-sizing: border-box;
+}
+
+.kodex-content li[data-type='taskItem'][data-checked='true']::before,
+.kodex-content li[data-type='taskItem'][data-checked='true'] > .kodex-task-box {
+  opacity: 1;
+  background: currentColor
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+
+.kodex-content li[data-type='taskItem'] > p:first-child,
+.kodex-content li[data-type='taskItem'] > .kodex-task-content > p:first-child {
+  margin-top: 0;
+}
+
+/* ---- media, breaks, misc ---- */
+
+.kodex-content [data-kodex='embed'] {
+  position: relative;
+  max-width: 100%;
+  margin: 1em 0;
+  aspect-ratio: 16 / 9;
+}
+
+.kodex-content [data-kodex='embed'] > iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.kodex-content video[data-kodex='video'],
+.kodex-content audio[data-kodex='audio'] {
+  display: block;
+  max-width: 100%;
+  margin: 1em 0;
+}
+
+.kodex-content [data-kodex='embed'][data-align='center'],
+.kodex-content video[data-kodex='video'][data-align='center'] {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.kodex-content [data-kodex='embed'][data-align='right'],
+.kodex-content video[data-kodex='video'][data-align='right'] {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.kodex-content [data-kodex='page-break'] {
+  break-after: page;
+  page-break-after: always;
+  height: 0;
+}
+
+.kodex-content pre {
+  white-space: pre-wrap;
+  tab-size: 4;
+}
+
+.kodex-content details > summary {
+  cursor: pointer;
+}
+
+.kodex-content hr {
+  clear: both;
+}
+
+@media print {
+  .kodex-content [data-kodex='page-break'] {
+    visibility: hidden;
+  }
+}

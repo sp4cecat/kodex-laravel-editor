@@ -1,0 +1,530 @@
+{
+  "$comment": [
+    "Kodex content allow-list, derived from docs/content-format.md. Everything not described here is removed.",
+    "It is plain data: the PHP sanitiser reads it, and the JavaScript schema is tested against the same file.",
+    "",
+    "elements: each key is an element name. The value is one variant, or {variants: [...], otherwise: 'unwrap'|'drop'}.",
+    "  The first variant whose 'match' and 'parent' conditions hold is used; when none holds, 'otherwise' applies",
+    "  ('unwrap' removes the tag and keeps its children, 'drop' removes the element and its content).",
+    "  {sameAs: 'p'} copies another element's definition.",
+    "variant keys:",
+    "  match       attribute conditions on the incoming element: 'value' (exact) or {hasToken: 'x'} (space-separated list contains x).",
+    "  parent      list of ancestor paths ('figure > a'); the element's nearest ancestors must equal one of them.",
+    "              A step is name, name.class or name[attr=value].",
+    "  attributes  allowed attributes and their value type (a name from 'types' or an inline type). Others are removed.",
+    "  required    attributes that must still be present after validation; otherwise 'onInvalid' ('drop' by default, or 'unwrap').",
+    "  set         attributes always written with a fixed value.",
+    "  style       allowed CSS properties and their value type (or the name of a group in 'styleGroups').",
+    "  forceStyle  declarations always written.",
+    "  derive      values that follow from an attribute: {from, attributes?: {value: {attr: v|null}}, style?: {value: {prop: v|null}}}.",
+    "              '*' is the fallback for any other or missing value; null removes. Incoming values for derived names are ignored.",
+    "  content     'empty' (children removed) or 'text' (children replaced by their text). Default: children are kept.",
+    "  requiresChild  element name that must be among the children after processing, otherwise the element is dropped.",
+    "  unwrapIfBare   unwrap the element when no attribute is left after validation (a span that styles nothing).",
+    "",
+    "value types:",
+    "  enum {values}            one of the listed strings, compared case-insensitively, written as listed.",
+    "  color                    #rgb, #rrggbb, #rrggbbaa (written lower-case), rgb(r, g, b), rgba(r, g, b, a).",
+    "  length {units,min,max,minPercent,maxPercent}  number + unit. min/max are in CSS pixels; other units are converted with 'units'",
+    "                           (em and rem count as 16px). Percentages use minPercent/maxPercent. Out-of-range values are clamped.",
+    "                           A unitless 0 is accepted and written as 0px. Numbers are written with at most 4 decimals.",
+    "  number {min,max}         unitless number, clamped.",
+    "  integer {min,max}        whole number; out of range removes the attribute.",
+    "  ratio {max}              'a / b', both positive numbers no larger than max.",
+    "  border {minWidth,maxWidth,styles}  '<width>px <style> <colour>', width clamped.",
+    "  list {of,minItems,maxItems}        space-separated values of one type.",
+    "  fontFamily               comma-separated family names; see 'fontFamily'. Any invalid name drops the whole value.",
+    "  anyOf {of}               the first type that accepts the value.",
+    "  boolean                  presence attribute; written without a value.",
+    "  text {maxLength}         free text, trimmed and cut at maxLength characters.",
+    "  pattern {pattern}        must match the regular expression.",
+    "  classes {from:'config'} | {fixed:[...]} | {pattern,maxItems}  class tokens that are kept.",
+    "  url {kind}               link: http, https, mailto, tel, relative, #fragment. media: http, https, relative.",
+    "                           No whitespace, control characters, backslashes, quotes or angle brackets; spaces become %20.",
+    "                           http(s) must be written 'scheme://host'. A relative URL has no ':' before its first '/', '?' or '#'.",
+    "                           image: media, plus data:image/(png|jpeg|gif|webp|avif);base64 when the integrator allows it.",
+    "                           embed: https on an allowed embed host.",
+    "  anchorId                 see 'anchorId'.",
+    "  crop                     see 'crop'.",
+    "",
+    "A style declaration is dropped when its value contains any string in 'forbiddenInStyleValues'.",
+    "Style output is always rebuilt as 'property: value; property: value' from the validated values."
+  ],
+  "version": 1,
+
+  "limits": {
+    "maxDepth": 200
+  },
+
+  "units": { "px": 1, "pt": 1.3333333333, "pc": 16, "in": 96, "cm": 37.7952755906, "mm": 3.7795275591, "rem": 16, "em": 16 },
+
+  "forbiddenInStyleValues": ["\\", "/*", "*/", "@", "{", "}", ";", "<", ">", "url(", "var(", "expression(", "attr(", "!important"],
+
+  "types": {
+    "color": { "type": "color" },
+    "spacing": { "type": "length", "units": ["px", "pt", "pc", "in", "cm", "mm", "rem", "em", "%"], "min": 0, "max": 2000, "minPercent": 0, "maxPercent": 100 },
+    "indent": { "type": "length", "units": ["px", "pt", "pc", "in", "cm", "mm", "rem", "em", "%"], "min": -1000, "max": 1000, "minPercent": -100, "maxPercent": 100 },
+    "spacingOrAuto": { "type": "anyOf", "of": [{ "type": "enum", "values": ["auto"] }, "spacing"] },
+    "lineHeight": {
+      "type": "anyOf",
+      "of": [
+        { "type": "number", "min": 0.5, "max": 10 },
+        { "type": "length", "units": ["px", "pt", "pc", "in", "cm", "mm", "rem", "em", "%"], "min": 4, "max": 1000, "minPercent": 50, "maxPercent": 1000 }
+      ]
+    },
+    "boxWidth": { "type": "length", "units": ["px", "%"], "min": 1, "max": 10000, "minPercent": 1, "maxPercent": 100 },
+    "columnWidth": { "type": "length", "units": ["px", "%"], "min": 0, "max": 10000, "minPercent": 0, "maxPercent": 100 },
+    "rowHeight": { "type": "length", "units": ["px"], "min": 0, "max": 10000 },
+    "fontSize": { "type": "length", "units": ["px", "pt", "rem", "em", "%"], "min": 4, "max": 400, "minPercent": 25, "maxPercent": 2500 },
+    "letterSpacing": { "type": "length", "units": ["px", "pt", "em", "rem"], "min": -10, "max": 100 },
+    "figureBorder": { "type": "border", "minWidth": 0, "maxWidth": 40, "styles": ["solid", "dashed", "dotted"] },
+    "cellBorder": {
+      "type": "anyOf",
+      "of": [
+        { "type": "enum", "values": ["none"] },
+        { "type": "border", "minWidth": 0.5, "maxWidth": 12, "styles": ["solid", "dashed", "dotted", "double"] }
+      ]
+    },
+    "aspectRatio": { "type": "ratio", "max": 100000 },
+    "pixelSize": { "type": "integer", "min": 1, "max": 100000 },
+    "shortText": { "type": "text", "maxLength": 1000 },
+    "align": { "type": "enum", "values": ["center", "right"] },
+    "configuredClasses": { "type": "classes", "from": "config" },
+    "cropWrapperClass": { "type": "classes", "fixed": ["kodex-crop"] }
+  },
+
+  "styleGroups": {
+    "block": {
+      "text-align": { "type": "enum", "values": ["left", "center", "right", "justify"] },
+      "margin-left": "spacing",
+      "margin-right": "spacing",
+      "margin-top": "spacing",
+      "margin-bottom": "spacing",
+      "text-indent": "indent",
+      "line-height": "lineHeight",
+      "background-color": "color"
+    },
+    "text": {
+      "color": "color",
+      "background-color": "color",
+      "font-family": { "type": "fontFamily" },
+      "font-size": "fontSize",
+      "letter-spacing": "letterSpacing",
+      "text-transform": { "type": "enum", "values": ["uppercase", "lowercase", "capitalize"] },
+      "font-variant": { "type": "enum", "values": ["small-caps"] }
+    },
+    "figure": {
+      "width": "boxWidth",
+      "float": { "type": "enum", "values": ["left", "right"] },
+      "margin-top": "spacing",
+      "margin-right": "spacingOrAuto",
+      "margin-bottom": "spacing",
+      "margin-left": "spacingOrAuto",
+      "padding": { "type": "list", "of": "spacing", "minItems": 1, "maxItems": 4 },
+      "padding-top": "spacing",
+      "padding-right": "spacing",
+      "padding-bottom": "spacing",
+      "padding-left": "spacing",
+      "border": "figureBorder",
+      "border-radius": "spacing",
+      "background-color": "color"
+    },
+    "cell": {
+      "background-color": "color",
+      "border-top": "cellBorder",
+      "border-right": "cellBorder",
+      "border-bottom": "cellBorder",
+      "border-left": "cellBorder",
+      "padding": { "type": "list", "of": "spacing", "minItems": 1, "maxItems": 4 },
+      "padding-top": "spacing",
+      "padding-right": "spacing",
+      "padding-bottom": "spacing",
+      "padding-left": "spacing",
+      "vertical-align": { "type": "enum", "values": ["top", "middle", "bottom"] }
+    }
+  },
+
+  "elements": {
+    "p": {
+      "attributes": { "dir": { "type": "enum", "values": ["ltr", "rtl"] }, "class": "configuredClasses" },
+      "style": "block"
+    },
+    "h1": { "sameAs": "p" },
+    "h2": { "sameAs": "p" },
+    "h3": { "sameAs": "p" },
+    "h4": { "sameAs": "p" },
+    "h5": { "sameAs": "p" },
+    "h6": { "sameAs": "p" },
+
+    "blockquote": {},
+    "pre": {},
+    "hr": { "content": "empty" },
+    "br": { "content": "empty" },
+
+    "code": {
+      "variants": [
+        {
+          "name": "code-block",
+          "parent": ["pre"],
+          "attributes": { "class": { "type": "classes", "pattern": "^language-[a-z0-9+#-]{1,30}$", "maxItems": 1 } },
+          "content": "text"
+        },
+        { "name": "inline-code" }
+      ]
+    },
+
+    "div": {
+      "variants": [
+        {
+          "name": "page-break",
+          "match": { "data-kodex": "page-break" },
+          "attributes": { "data-kodex": { "type": "enum", "values": ["page-break"] } },
+          "style": { "break-after": { "type": "enum", "values": ["page"] } },
+          "forceStyle": { "break-after": "page" },
+          "content": "empty"
+        },
+        {
+          "name": "embed",
+          "match": { "data-kodex": "embed" },
+          "attributes": { "data-kodex": { "type": "enum", "values": ["embed"] }, "data-align": "align" },
+          "style": { "width": "boxWidth", "aspect-ratio": "aspectRatio" },
+          "requiresChild": "iframe"
+        },
+        {
+          "name": "details-content",
+          "match": { "data-type": "detailsContent" },
+          "parent": ["details"],
+          "attributes": { "data-type": { "type": "enum", "values": ["detailsContent"] } }
+        }
+      ],
+      "otherwise": "unwrap"
+    },
+
+    "ul": {
+      "variants": [
+        {
+          "name": "task-list",
+          "match": { "data-type": "taskList" },
+          "attributes": { "data-type": { "type": "enum", "values": ["taskList"] } }
+        },
+        {
+          "name": "bullet-list",
+          "style": { "list-style-type": { "type": "enum", "values": ["circle", "square"] } }
+        }
+      ]
+    },
+    "ol": {
+      "attributes": { "start": { "type": "integer", "min": 0, "max": 1000000 } },
+      "style": { "list-style-type": { "type": "enum", "values": ["lower-alpha", "upper-alpha", "lower-roman", "upper-roman", "lower-greek"] } }
+    },
+    "li": {
+      "variants": [
+        {
+          "name": "task-item",
+          "match": { "data-type": "taskItem" },
+          "parent": ["ul[data-type=taskList]"],
+          "attributes": {
+            "data-type": { "type": "enum", "values": ["taskItem"] },
+            "data-checked": { "type": "enum", "values": ["true", "false"] }
+          }
+        },
+        { "name": "list-item", "parent": ["ul", "ol"] }
+      ],
+      "otherwise": "unwrap"
+    },
+
+    "figure": {
+      "variants": [
+        {
+          "name": "figure",
+          "match": { "data-kodex": "figure" },
+          "attributes": {
+            "data-kodex": { "type": "enum", "values": ["figure"] },
+            "data-align": { "type": "enum", "values": ["left", "center", "right"] },
+            "data-wrap": { "type": "enum", "values": ["none", "left", "right"] }
+          },
+          "style": "figure",
+          "derive": [
+            { "from": "data-wrap", "style": { "left": { "float": "left" }, "right": { "float": "right" }, "*": { "float": null } } }
+          ]
+        }
+      ],
+      "otherwise": "unwrap"
+    },
+    "figcaption": {
+      "variants": [{ "name": "figure-caption", "parent": ["figure"] }],
+      "otherwise": "unwrap"
+    },
+
+    "img": {
+      "variants": [
+        {
+          "name": "figure-image",
+          "parent": ["figure", "figure > a", "figure > span.kodex-crop", "figure > a > span.kodex-crop"],
+          "attributes": {
+            "src": { "type": "url", "kind": "image" },
+            "alt": "shortText",
+            "title": "shortText",
+            "width": "pixelSize",
+            "height": "pixelSize",
+            "data-crop": { "type": "crop" }
+          },
+          "required": ["src"],
+          "content": "empty"
+        },
+        {
+          "name": "inline-image",
+          "attributes": {
+            "data-kodex": { "type": "enum", "values": ["image"] },
+            "src": { "type": "url", "kind": "image" },
+            "alt": "shortText",
+            "title": "shortText",
+            "width": "pixelSize",
+            "height": "pixelSize",
+            "data-crop": { "type": "crop" }
+          },
+          "set": { "data-kodex": "image" },
+          "required": ["src"],
+          "style": { "width": "boxWidth" },
+          "content": "empty"
+        }
+      ]
+    },
+
+    "span": {
+      "variants": [
+        {
+          "name": "figure-crop",
+          "match": { "class": { "hasToken": "kodex-crop" } },
+          "parent": ["figure", "figure > a"],
+          "attributes": { "class": "cropWrapperClass" },
+          "requiresChild": "img"
+        },
+        {
+          "name": "inline-crop",
+          "match": { "class": { "hasToken": "kodex-crop" } },
+          "attributes": { "class": "cropWrapperClass", "data-kodex": { "type": "enum", "values": ["image-crop"] } },
+          "set": { "data-kodex": "image-crop" },
+          "style": { "width": "boxWidth" },
+          "requiresChild": "img"
+        },
+        {
+          "name": "text-style",
+          "attributes": { "class": "configuredClasses" },
+          "style": "text",
+          "unwrapIfBare": true
+        }
+      ]
+    },
+
+    "a": {
+      "variants": [
+        {
+          "name": "anchor",
+          "match": { "data-kodex": "anchor" },
+          "attributes": { "id": { "type": "anchorId" }, "data-kodex": { "type": "enum", "values": ["anchor"] } },
+          "required": ["id"],
+          "content": "empty"
+        },
+        {
+          "name": "link",
+          "attributes": {
+            "href": { "type": "url", "kind": "link" },
+            "target": { "type": "enum", "values": ["_blank"] },
+            "rel": { "type": "enum", "values": ["noopener noreferrer"] },
+            "title": "shortText"
+          },
+          "required": ["href"],
+          "onInvalid": "unwrap",
+          "derive": [
+            { "from": "target", "attributes": { "_blank": { "rel": "noopener noreferrer" }, "*": { "rel": null } } }
+          ]
+        }
+      ]
+    },
+
+    "table": {
+      "attributes": {
+        "data-kodex": { "type": "enum", "values": ["table"] },
+        "data-table-style": { "type": "enum", "values": ["grid", "lines", "minimal", "accent"] },
+        "data-header-row": { "type": "boolean" },
+        "data-banded-rows": { "type": "boolean" },
+        "data-first-column": { "type": "boolean" },
+        "data-total-row": { "type": "boolean" },
+        "data-align": "align"
+      },
+      "set": { "data-kodex": "table" },
+      "style": {
+        "width": "boxWidth",
+        "margin-left": { "type": "enum", "values": ["auto"] },
+        "margin-right": { "type": "enum", "values": ["auto", "0"] }
+      },
+      "derive": [
+        {
+          "from": "data-align",
+          "style": {
+            "center": { "margin-left": "auto", "margin-right": "auto" },
+            "right": { "margin-left": "auto", "margin-right": "0" },
+            "*": { "margin-left": null, "margin-right": null }
+          }
+        }
+      ]
+    },
+    "caption": { "variants": [{ "name": "table-caption", "parent": ["table"] }], "otherwise": "unwrap" },
+    "colgroup": { "variants": [{ "name": "column-group", "parent": ["table"] }], "otherwise": "drop" },
+    "col": {
+      "variants": [{ "name": "column", "parent": ["colgroup"], "style": { "width": "columnWidth" }, "content": "empty" }],
+      "otherwise": "drop"
+    },
+    "tbody": { "variants": [{ "name": "table-body", "parent": ["table"] }], "otherwise": "unwrap" },
+    "tr": {
+      "variants": [{ "name": "table-row", "parent": ["tbody"], "style": { "height": "rowHeight" } }],
+      "otherwise": "unwrap"
+    },
+    "td": {
+      "variants": [
+        {
+          "name": "table-cell",
+          "parent": ["tr"],
+          "attributes": {
+            "colspan": { "type": "integer", "min": 2, "max": 1000 },
+            "rowspan": { "type": "integer", "min": 2, "max": 65534 },
+            "data-colwidth": { "type": "pattern", "pattern": "^[0-9]{1,5}(,[0-9]{1,5}){0,99}$" }
+          },
+          "style": "cell"
+        }
+      ],
+      "otherwise": "unwrap"
+    },
+    "th": { "sameAs": "td" },
+
+    "iframe": {
+      "variants": [
+        {
+          "name": "embed-frame",
+          "parent": ["div[data-kodex=embed]"],
+          "attributes": {
+            "src": { "type": "url", "kind": "embed" },
+            "title": "shortText",
+            "allowfullscreen": { "type": "boolean" },
+            "loading": { "type": "enum", "values": ["lazy"] }
+          },
+          "required": ["src"],
+          "content": "empty"
+        }
+      ],
+      "otherwise": "drop"
+    },
+    "video": {
+      "attributes": {
+        "data-kodex": { "type": "enum", "values": ["video"] },
+        "src": { "type": "url", "kind": "media" },
+        "poster": { "type": "url", "kind": "media" },
+        "controls": { "type": "boolean" },
+        "data-align": "align"
+      },
+      "set": { "data-kodex": "video" },
+      "required": ["src"],
+      "style": { "width": "boxWidth" },
+      "content": "empty"
+    },
+    "audio": {
+      "attributes": {
+        "data-kodex": { "type": "enum", "values": ["audio"] },
+        "src": { "type": "url", "kind": "media" },
+        "controls": { "type": "boolean" }
+      },
+      "set": { "data-kodex": "audio" },
+      "required": ["src"],
+      "content": "empty"
+    },
+
+    "details": { "attributes": { "open": { "type": "boolean" } } },
+    "summary": { "variants": [{ "name": "details-summary", "parent": ["details"] }], "otherwise": "unwrap" },
+
+    "strong": {},
+    "em": {},
+    "u": {},
+    "s": {},
+    "sub": {},
+    "sup": {}
+  },
+
+  "rename": { "b": "strong", "i": "em", "strike": "s", "del": "s" },
+
+  "unwrap": [
+    "html", "body", "section", "article", "main", "header", "footer", "nav", "aside", "hgroup", "address",
+    "center", "font", "big", "small", "mark", "abbr", "acronym", "cite", "dfn", "kbd", "samp", "var", "q", "time", "data",
+    "bdi", "bdo", "ins", "tt", "nobr", "wbr", "label", "fieldset", "legend", "form", "dl", "dt", "dd", "picture",
+    "thead", "tfoot"
+  ],
+
+  "crop": {
+    "$comment": [
+      "data-crop on img holds 'x y w h': fractions of the natural size (left, top, width, height of the visible part).",
+      "The img must be the element child of a span.kodex-crop and carry width and height (natural size W x H).",
+      "The four styles below are computed from these values; whatever styles arrived are ignored.",
+      "When the crop is not valid the wrapper is unwrapped and data-crop and the derived styles are removed."
+    ],
+    "attribute": "data-crop",
+    "wrapper": "span.kodex-crop",
+    "minSize": 0.01,
+    "fractionDecimals": 6,
+    "decimals": 4,
+    "formulas": {
+      "wrapper aspect-ratio": "(w * W) / (h * H)",
+      "img width": "(100 / w)%",
+      "img margin-left": "-(x / w * 100)%",
+      "img margin-top": "-(y * H / (w * W) * 100)%"
+    },
+    "wrapperStyle": { "aspect-ratio": "aspectRatio" },
+    "imageStyle": {
+      "width": { "type": "length", "units": ["%"], "minPercent": 100, "maxPercent": 10000 },
+      "margin-left": { "type": "length", "units": ["%"], "minPercent": -10000, "maxPercent": 0 },
+      "margin-top": { "type": "length", "units": ["%"], "minPercent": -1000000, "maxPercent": 0 }
+    }
+  },
+
+  "fontFamily": {
+    "namePattern": "^[\\p{L}\\p{N} _-]{1,64}$",
+    "unquotedPattern": "^[A-Za-z][A-Za-z0-9-]*$",
+    "maxNames": 10,
+    "maxLength": 300,
+    "generic": ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded", "emoji", "math", "fangsong"]
+  },
+
+  "url": {
+    "maxLength": 2048,
+    "link": { "schemes": ["http", "https", "mailto", "tel"], "relative": true },
+    "media": { "schemes": ["http", "https"], "relative": true },
+    "image": { "schemes": ["http", "https"], "relative": true, "dataPattern": "^data:image/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+={0,2}$" },
+    "embed": { "schemes": ["https"], "relative": false, "hosts": "config", "defaultHosts": ["www.youtube.com", "www.youtube-nocookie.com", "player.vimeo.com"] }
+  },
+
+  "anchorId": {
+    "pattern": "^[A-Za-z_][A-Za-z0-9_:.-]{0,79}$",
+    "reservedComparison": "case-insensitive",
+    "reserved": [
+      "window", "self", "top", "parent", "frames", "opener", "closed", "length", "name", "location", "history", "navigator",
+      "document", "origin", "status", "screen", "event", "external", "frameElement", "customElements", "localStorage",
+      "sessionStorage", "indexedDB", "caches", "crypto", "performance", "console", "alert", "confirm", "prompt", "open", "close",
+      "stop", "focus", "blur", "print", "fetch", "postMessage", "setTimeout", "setInterval", "clearTimeout", "clearInterval",
+      "requestAnimationFrame", "eval", "globalThis", "undefined", "NaN", "Infinity", "Object", "Array", "Function", "String",
+      "Number", "Boolean", "Symbol", "Promise", "Proxy", "Reflect", "JSON", "Math", "Date", "RegExp", "Error", "Map", "Set",
+      "Node", "Element", "Image", "Audio", "Option", "URL", "XMLHttpRequest", "trustedTypes", "isSecureContext",
+      "body", "head", "documentElement", "forms", "images", "links", "anchors", "embeds", "plugins", "scripts", "styleSheets",
+      "all", "cookie", "domain", "referrer", "title", "documentURI", "baseURI", "defaultView", "currentScript", "activeElement",
+      "implementation", "readyState", "designMode", "dir", "hidden", "visibilityState", "children", "childNodes", "firstChild",
+      "lastChild", "parentNode", "parentElement", "ownerDocument", "nodeName", "nodeType", "nodeValue", "textContent",
+      "innerHTML", "outerHTML", "innerText", "attributes", "getElementById", "getElementsByName", "getElementsByTagName",
+      "getElementsByClassName", "querySelector", "querySelectorAll", "createElement", "write", "writeln", "addEventListener",
+      "removeEventListener", "dispatchEvent", "appendChild", "removeChild", "contains", "action", "method", "submit", "reset",
+      "elements", "target", "id", "className", "classList", "style", "value", "src", "href", "content", "dataset",
+      "constructor", "prototype", "__proto__", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toString",
+      "toLocaleString", "valueOf", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
+      "config", "settings", "options", "env", "app", "user", "csrf", "token", "api", "data", "state", "store", "Livewire",
+      "Alpine", "axios", "jQuery", "Vue", "React", "Inertia", "Echo", "Pusher", "Filament", "Kodex", "wire", "ga", "gtag",
+      "dataLayer", "_"
+    ]
+  }
+}
